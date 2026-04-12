@@ -1,0 +1,33 @@
+{
+  "data": {
+    "time": "2024-05-11T07:06:00Z",
+    "values": {
+      "cloudBase": 1.09,
+      "cloudCeiling": null,
+      "cloudCover": 14,
+      "dewPoint": 24.88,
+      "freezingRainIntensity": 0,
+      "humidity": 62,
+      "precipitationProbability": 0,
+      "pressureSurfaceLevel": 1008.43,
+      "rainIntensity": 0,
+      "sleetIntensity": 0,
+      "snowIntensity": 0,
+      "temperature": 33.19,
+      "temperatureApparent": 40.76,
+      "uvHealthConcern": 4,
+      "uvIndex": 10,
+      "visibility": 16,
+      "weatherCode": 1100,
+      "windDirection": 153,
+      "windGust": 9.81,
+      "windSpeed": 5.31
+    }
+  },
+  "location": {
+    "lat": 13.083693504333496,
+    "lon": 80.27018737792969,
+    "name": "Chennai, Chennai District, Tamil Nadu, 600001, India",
+    "type": "city"
+  }
+}
