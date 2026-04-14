@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"os"
@@ -47,17 +48,18 @@ type ForecastResponse struct {
 	Timezone string         `json:"timezone"`
 }
 
+var weatherCodes = map[int]string{
+	0: "Clear", 1: "Mainly clear", 2: "Partly cloudy", 3: "Overcast",
+	45: "Foggy", 48: "Rime fog", 51: "Drizzle", 53: "Drizzle", 55: "Dense drizzle",
+	56: "Freezing drizzle", 57: "Freezing drizzle", 61: "Rain", 63: "Rain", 65: "Heavy rain",
+	66: "Freezing rain", 67: "Freezing rain", 71: "Snow", 73: "Snow", 75: "Heavy snow",
+	77: "Snow grains", 80: "Showers", 81: "Showers", 82: "Heavy showers",
+	85: "Snow showers", 86: "Heavy snow showers", 95: "Thunderstorm",
+	96: "Thunderstorm", 99: "Thunderstorm",
+}
+
 func weatherDescription(code int) string {
-	m := map[int]string{
-		0: "Clear", 1: "Mainly clear", 2: "Partly cloudy", 3: "Overcast",
-		45: "Foggy", 48: "Rime fog", 51: "Drizzle", 53: "Drizzle", 55: "Dense drizzle",
-		56: "Freezing drizzle", 57: "Freezing drizzle", 61: "Rain", 63: "Rain", 65: "Heavy rain",
-		66: "Freezing rain", 67: "Freezing rain", 71: "Snow", 73: "Snow", 75: "Heavy snow",
-		77: "Snow grains", 80: "Showers", 81: "Showers", 82: "Heavy showers",
-		85: "Snow showers", 86: "Heavy snow showers", 95: "Thunderstorm",
-		96: "Thunderstorm", 99: "Thunderstorm",
-	}
-	if d, ok := m[code]; ok {
+	if d, ok := weatherCodes[code]; ok {
 		return d
 	}
 	return "Unknown"
@@ -97,7 +99,7 @@ func getJSON(url string, target any) error {
 	if res.StatusCode != 200 {
 		return fmt.Errorf("API returned status %d", res.StatusCode)
 	}
-	return json.NewDecoder(res.Body).Decode(target)
+	return json.NewDecoder(io.LimitReader(res.Body, 1<<20)).Decode(target) // 1 MB limit
 }
 
 func main() {
@@ -121,10 +123,13 @@ func main() {
 	}
 
 	city := geo.Results[0]
+	now := time.Now()
+	startHour := now.UTC().Format("2006-01-02T15:00")
+	endHour := now.UTC().Format("2006-01-02") + "T23:00"
 
 	var forecast ForecastResponse
 	if err := getJSON(
-		fmt.Sprintf("https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m&hourly=temperature_2m,apparent_temperature,weather_code&forecast_days=1&timezone=auto", city.Latitude, city.Longitude),
+		fmt.Sprintf("https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m&hourly=temperature_2m,apparent_temperature,weather_code&timezone=auto&start_hour=%s&end_hour=%s", city.Latitude, city.Longitude, startHour, endHour),
 		&forecast,
 	); err != nil {
 		fmt.Println("Error:", err)
@@ -138,7 +143,7 @@ func main() {
 	if tz == nil {
 		tz = time.UTC
 	}
-	localTime := time.Now().In(tz)
+	localTime := now.In(tz)
 
 	// Styles
 	bold := lipgloss.NewStyle().Bold(true).Render
@@ -167,7 +172,6 @@ func main() {
 	fmt.Println(accent("  Time   Condition          Temp  Feels"))
 	fmt.Println(dim("  \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500"))
 
-	now := time.Now()
 	for i, t := range forecast.Hourly.Time {
 		hourTime, err := time.Parse("2006-01-02T15:04", t)
 		if err != nil || hourTime.Before(now.Truncate(time.Hour)) {
